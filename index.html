@@ -1,0 +1,561 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>单词打卡 · Vocabulary Check-in</title>
+<style>
+  :root{
+    --bg:#f4f6ff;
+    --card:#ffffff;
+    --primary:#5b6ef5;
+    --primary-soft:#eef0ff;
+    --text:#222845;
+    --muted:#8a90a8;
+    --border:#e8eaf3;
+    --success:#1fb48a;
+    --success-soft:#e6f8f1;
+    --warn:#ff9f43;
+    --shadow:0 8px 30px rgba(60,70,140,.08);
+  }
+  *{box-sizing:border-box;margin:0;padding:0}
+  body{
+    font-family:-apple-system,BlinkMacSystemFont,"Segoe UI","PingFang SC","Microsoft YaHei",sans-serif;
+    background:linear-gradient(135deg,#eef1ff 0%,#f8f9ff 45%,#fef6f2 100%);
+    color:var(--text);min-height:100vh;padding:24px 16px 60px;
+  }
+  .wrap{max-width:1040px;margin:0 auto}
+
+  /* 顶部 */
+  header{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:14px;margin-bottom:22px}
+  .brand{display:flex;align-items:center;gap:12px}
+  .brand .logo{
+    width:46px;height:46px;border-radius:14px;background:var(--primary);
+    display:flex;align-items:center;justify-content:center;font-size:24px;
+    box-shadow:0 8px 18px rgba(91,110,245,.35)
+  }
+  .brand h1{font-size:22px;letter-spacing:.5px}
+  .brand p{font-size:12px;color:var(--muted);margin-top:2px}
+  .today{font-size:13px;color:var(--muted);background:#fff;border:1px solid var(--border);
+    padding:8px 14px;border-radius:20px;box-shadow:var(--shadow)}
+
+  /* 统计卡 */
+  .stats{display:grid;grid-template-columns:repeat(4,1fr);gap:14px;margin-bottom:20px}
+  .stat{background:var(--card);border:1px solid var(--border);border-radius:18px;
+    padding:18px;box-shadow:var(--shadow);position:relative;overflow:hidden}
+  .stat .num{font-size:30px;font-weight:700;line-height:1}
+  .stat .label{font-size:13px;color:var(--muted);margin-top:8px}
+  .stat .ico{position:absolute;right:14px;top:14px;font-size:22px;opacity:.85}
+  .stat.p .num{color:var(--primary)}
+  .stat.g .num{color:var(--success)}
+  .stat.w .num{color:var(--warn)}
+
+  /* Tab */
+  .tabs{display:flex;gap:8px;margin-bottom:18px;flex-wrap:wrap}
+  .tab{border:1px solid var(--border);background:#fff;color:var(--muted);
+    padding:10px 18px;border-radius:12px;cursor:pointer;font-size:14px;font-weight:500;
+    transition:.18s;box-shadow:var(--shadow)}
+  .tab:hover{color:var(--primary)}
+  .tab.active{background:var(--primary);color:#fff;border-color:var(--primary);
+    box-shadow:0 8px 18px rgba(91,110,245,.3)}
+  .panel{display:none}
+  .panel.active{display:block;animation:fade .25s ease}
+  @keyframes fade{from{opacity:0;transform:translateY(6px)}to{opacity:1;transform:none}}
+
+  .card{background:var(--card);border:1px solid var(--border);border-radius:18px;
+    padding:22px;box-shadow:var(--shadow);margin-bottom:18px}
+  .card h2{font-size:16px;margin-bottom:16px;display:flex;align-items:center;gap:8px}
+
+  /* 今日打卡 */
+  .goalbar{display:flex;align-items:center;gap:14px;flex-wrap:wrap;margin-bottom:16px}
+  .progress{flex:1;min-width:180px;height:12px;background:var(--primary-soft);border-radius:20px;overflow:hidden}
+  .progress > i{display:block;height:100%;width:0;background:linear-gradient(90deg,#5b6ef5,#8a7bff);
+    border-radius:20px;transition:width .35s ease}
+  .goalinfo{font-size:13px;color:var(--muted)}
+  .goalinfo b{color:var(--primary);font-size:16px}
+  .goal-set{display:flex;align-items:center;gap:6px;font-size:13px;color:var(--muted)}
+  .goal-set input{width:58px;padding:6px 8px;border:1px solid var(--border);border-radius:8px;text-align:center}
+
+  .wordlist{display:grid;grid-template-columns:repeat(2,1fr);gap:12px}
+  .word-item{border:1px solid var(--border);border-radius:14px;padding:14px 16px;
+    background:linear-gradient(180deg,#fff,#fbfbff);transition:.18s}
+  .word-item.done{background:var(--success-soft);border-color:#c9ecdd}
+  .word-item .w{font-size:18px;font-weight:700}
+  .word-item .m{font-size:14px;color:var(--muted);margin:4px 0 8px}
+  .word-item .ex{font-size:12px;color:#a0a5bb;font-style:italic;margin-bottom:10px}
+  .row{display:flex;align-items:center;gap:8px}
+  .btn{border:none;cursor:pointer;padding:8px 14px;border-radius:10px;font-size:13px;font-weight:600;transition:.18s}
+  .btn.primary{background:var(--primary);color:#fff}
+  .btn.primary:hover{background:#4a5ce0}
+  .btn.ghost{background:#fff;color:var(--muted);border:1px solid var(--border)}
+  .btn.ghost:hover{color:var(--primary);border-color:var(--primary)}
+  .btn.ok{background:var(--success);color:#fff;cursor:default}
+  .btn.sm{padding:5px 10px;font-size:12px}
+  .btn.warn{background:#fff0e6;color:#e07b1a}
+  .btn.danger{background:#ffeaea;color:#e05252}
+
+  .checkin-box{margin-top:18px;text-align:center;padding:18px;border-radius:14px;
+    background:linear-gradient(135deg,var(--primary-soft),#f6efff)}
+  .checkin-box p{font-size:13px;color:var(--muted);margin-bottom:12px}
+  .checkin-box .big{font-size:15px;font-weight:600;color:var(--primary)}
+
+  /* 日历 */
+  .cal-head{display:flex;align-items:center;justify-content:space-between;margin-bottom:12px}
+  .cal-head b{font-size:15px}
+  .cal-nav{display:flex;gap:6px}
+  .cal-nav button{border:1px solid var(--border);background:#fff;border-radius:8px;
+    width:30px;height:30px;cursor:pointer;color:var(--muted);font-size:14px}
+  .cal-nav button:hover{color:var(--primary);border-color:var(--primary)}
+  .calendar{display:grid;grid-template-columns:repeat(7,1fr);gap:6px}
+  .calendar .dow{text-align:center;font-size:12px;color:var(--muted);padding:4px 0}
+  .calendar .day{aspect-ratio:1;display:flex;align-items:center;justify-content:center;
+    border-radius:10px;font-size:13px;color:var(--text);background:#fafbff;position:relative}
+  .calendar .day.empty{background:transparent}
+  .calendar .day.checked{background:var(--success);color:#fff;font-weight:700;
+    box-shadow:0 4px 10px rgba(31,180,138,.3)}
+  .calendar .day.today{outline:2px solid var(--primary);outline-offset:1px}
+  .calendar .day.checked::after{content:"✓";position:absolute;font-size:9px;bottom:2px}
+
+  /* 单词本 */
+  .addform{display:grid;grid-template-columns:1.1fr 1.3fr 1.6fr auto;gap:10px;align-items:end}
+  .addform label{font-size:12px;color:var(--muted);display:block;margin-bottom:5px}
+  .addform input{width:100%;padding:10px 12px;border:1px solid var(--border);border-radius:10px;font-size:14px}
+  .addform input:focus{outline:none;border-color:var(--primary);box-shadow:0 0 0 3px var(--primary-soft)}
+  .searchbar{display:flex;gap:10px;margin:16px 0}
+  .searchbar input{flex:1;padding:10px 14px;border:1px solid var(--border);border-radius:10px;font-size:14px}
+  .table{width:100%;border-collapse:collapse;font-size:14px}
+  .table th{text-align:left;color:var(--muted);font-size:12px;font-weight:500;
+    padding:8px 10px;border-bottom:1px solid var(--border)}
+  .table td{padding:11px 10px;border-bottom:1px solid #f1f2f8;vertical-align:middle}
+  .table .en{font-weight:600}
+  .tag{font-size:11px;padding:3px 8px;border-radius:20px;background:var(--primary-soft);color:var(--primary)}
+  .tag.m{background:var(--success-soft);color:var(--success)}
+  .empty-tip{text-align:center;color:var(--muted);padding:30px 10px;font-size:14px}
+
+  /* 复习卡片 */
+  .flash-wrap{display:flex;flex-direction:column;align-items:center;gap:16px}
+  .flash{width:100%;max-width:520px;min-height:240px;border-radius:20px;cursor:pointer;
+    background:linear-gradient(135deg,#5b6ef5,#7c6cf6);color:#fff;
+    display:flex;flex-direction:column;align-items:center;justify-content:center;
+    padding:30px;text-align:center;box-shadow:0 16px 40px rgba(91,110,245,.3);
+    transition:transform .2s;user-select:none}
+  .flash:hover{transform:translateY(-3px)}
+  .flash .fw{font-size:36px;font-weight:700}
+  .flash .fm{font-size:20px;margin-top:16px;line-height:1.5}
+  .flash .fe{font-size:14px;opacity:.85;margin-top:12px;font-style:italic;line-height:1.5}
+  .flash .hint{font-size:12px;opacity:.7;margin-top:18px}
+  .flash.back{background:linear-gradient(135deg,#1fb48a,#3fc79d);box-shadow:0 16px 40px rgba(31,180,138,.3)}
+
+  /* 数据 */
+  .data-actions{display:flex;gap:10px;flex-wrap:wrap}
+  .tip{font-size:12px;color:var(--muted);line-height:1.7;margin-top:12px}
+
+  /* 提示 */
+  .toast{position:fixed;left:50%;bottom:30px;transform:translateX(-50%) translateY(20px);
+    background:#222845;color:#fff;padding:12px 22px;border-radius:12px;font-size:14px;
+    opacity:0;pointer-events:none;transition:.3s;z-index:99;box-shadow:0 10px 30px rgba(0,0,0,.2)}
+  .toast.show{opacity:1;transform:translateX(-50%) translateY(0)}
+
+  @media(max-width:720px){
+    .stats{grid-template-columns:repeat(2,1fr)}
+    .wordlist{grid-template-columns:1fr}
+    .addform{grid-template-columns:1fr 1fr}
+    .addform .col-3{grid-column:1/-1}
+  }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <div class="brand">
+      <div class="logo">📚</div>
+      <div>
+        <h1>单词打卡</h1>
+        <p>每天一点，积少成多 · 数据保存在本地浏览器</p>
+      </div>
+    </div>
+    <div class="today" id="todayLabel"></div>
+  </header>
+
+  <section class="stats">
+    <div class="stat p"><div class="num" id="sTotal">0</div><div class="label">总单词数</div><div class="ico">📖</div></div>
+    <div class="stat g"><div class="num" id="sMastered">0</div><div class="label">已掌握</div><div class="ico">✅</div></div>
+    <div class="stat w"><div class="num" id="sStreak">0</div><div class="label">连续打卡（天）</div><div class="ico">🔥</div></div>
+    <div class="stat"><div class="num" id="sDays">0</div><div class="label">累计打卡（天）</div><div class="ico">📅</div></div>
+  </section>
+
+  <div class="tabs">
+    <button class="tab active" data-tab="today">✅ 今日打卡</button>
+    <button class="tab" data-tab="words">📖 我的单词本</button>
+    <button class="tab" data-tab="review">🃏 卡片复习</button>
+    <button class="tab" data-tab="data">💾 数据管理</button>
+  </div>
+
+  <!-- 今日打卡 -->
+  <div class="panel active" id="panel-today">
+    <div class="card">
+      <h2>🎯 今日进度</h2>
+      <div class="goalbar">
+        <div class="progress"><i id="goalFill"></i></div>
+        <div class="goalinfo">今日已复习 <b id="doneNum">0</b> / <span id="goalNum">5</span> 词</div>
+        <div class="goal-set">每日目标 <input type="number" id="goalInput" min="1" max="100" value="5"></div>
+      </div>
+      <div class="checkin-box" id="checkinBox"></div>
+    </div>
+    <div class="card">
+      <h2>📝 今日单词</h2>
+      <div class="wordlist" id="todayList"></div>
+    </div>
+    <div class="card">
+      <div class="cal-head">
+        <b id="calTitle"></b>
+        <div class="cal-nav">
+          <button id="prevMonth">‹</button>
+          <button id="nextMonth">›</button>
+        </div>
+      </div>
+      <div class="calendar" id="calendar"></div>
+    </div>
+  </div>
+
+  <!-- 单词本 -->
+  <div class="panel" id="panel-words">
+    <div class="card">
+      <h2>➕ 添加单词</h2>
+      <div class="addform">
+        <div><label>单词 / 短语</label><input id="inWord" placeholder="例如 serendipity"></div>
+        <div><label>中文释义</label><input id="inMeaning" placeholder="意外发现美好事物的能力"></div>
+        <div class="col-3"><label>例句（可选）</label><input id="inExample" placeholder="Finding this cafe was pure serendipity."></div>
+        <button class="btn primary" id="addBtn">添加</button>
+      </div>
+      <div class="searchbar">
+        <input id="searchInput" placeholder="🔍 搜索单词或释义…">
+        <button class="btn ghost" id="searchClear">清除</button>
+      </div>
+      <table class="table">
+        <thead><tr><th>单词</th><th>释义</th><th>状态</th><th>操作</th></tr></thead>
+        <tbody id="wordTable"></tbody>
+      </table>
+      <div class="empty-tip" id="emptyTip" style="display:none">还没有单词，先添加一个吧 ✨</div>
+    </div>
+  </div>
+
+  <!-- 复习 -->
+  <div class="panel" id="panel-review">
+    <div class="card">
+      <h2>🃏 翻卡复习</h2>
+      <div class="flash-wrap">
+        <div class="flash" id="flashCard">
+          <div class="fw" id="flashWord">点击开始</div>
+          <div class="hint" id="flashHint">点击下方按钮抽取一张卡片</div>
+        </div>
+        <div class="row">
+          <button class="btn primary" id="drawBtn">抽一张</button>
+          <button class="btn ghost" id="flipBtn">翻面看释义</button>
+          <button class="btn ok" id="markBtn">✓ 标记为已掌握</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- 数据 -->
+  <div class="panel" id="panel-data">
+    <div class="card">
+      <h2>💾 备份与恢复</h2>
+      <div class="data-actions">
+        <button class="btn primary" id="exportBtn">⬇ 导出 JSON 备份</button>
+        <button class="btn ghost" id="importBtn">⬆ 导入 JSON 备份</button>
+        <input type="file" id="importFile" accept="application/json" style="display:none">
+        <button class="btn danger" id="clearBtn">🗑 清空所有数据</button>
+      </div>
+      <p class="tip">数据保存在当前浏览器的 localStorage 中，不会上传到服务器。换设备或清理浏览器前，请先导出备份。<br>导入会覆盖当前全部数据，请谨慎操作。</p>
+    </div>
+  </div>
+</div>
+
+<div class="toast" id="toast"></div>
+
+<script>
+(function(){
+  "use strict";
+  const KEY = "vocabCheckinData_v1";
+  const $ = id => document.getElementById(id);
+  const pad = n => String(n).padStart(2,"0");
+  const fmt = d => `${d.getFullYear()}-${pad(d.getMonth()+1)}-${pad(d.getDate())}`;
+  const today = () => fmt(new Date());
+  const esc = s => String(s==null?"":s).replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+  const uid = () => Date.now().toString(36) + Math.random().toString(36).slice(2,7);
+
+  function defaultState(){
+    return { words:[], checkins:[], progress:{}, goal:5 };
+  }
+  function load(){
+    try{
+      const raw = localStorage.getItem(KEY);
+      if(!raw) return defaultState();
+      const d = JSON.parse(raw);
+      return {
+        words: Array.isArray(d.words)?d.words:[],
+        checkins: Array.isArray(d.checkins)?d.checkins:[],
+        progress: d.progress && typeof d.progress==="object"?d.progress:{},
+        goal: Number(d.goal)>0?Number(d.goal):5
+      };
+    }catch(e){ return defaultState(); }
+  }
+  let state = load();
+  let calYear, calMonth;
+  let reviewQueue = [], reviewIdx = -1, flipped = false;
+
+  function save(){ localStorage.setItem(KEY, JSON.stringify(state)); }
+  function toast(msg){
+    const t = $("toast"); t.textContent = msg; t.classList.add("show");
+    clearTimeout(t._timer); t._timer = setTimeout(()=>t.classList.remove("show"), 2200);
+  }
+  function todayDone(){ return (state.progress[today()] || []).length; }
+
+  function calcStreak(){
+    const set = new Set(state.checkins);
+    const d = new Date();
+    if(!set.has(fmt(d))) d.setDate(d.getDate()-1);
+    let c = 0;
+    while(set.has(fmt(d))){ c++; d.setDate(d.getDate()-1); }
+    return c;
+  }
+
+  function renderStats(){
+    $("sTotal").textContent = state.words.length;
+    $("sMastered").textContent = state.words.filter(w=>w.mastered).length;
+    $("sStreak").textContent = calcStreak();
+    $("sDays").textContent = state.checkins.length;
+  }
+
+  function renderToday(){
+    const goal = state.goal, done = Math.min(todayDone(), goal);
+    $("goalNum").textContent = goal;
+    $("doneNum").textContent = done;
+    $("goalInput").value = goal;
+    $("goalFill").style.width = (goal? Math.min(100, todayDone()/goal*100):0) + "%";
+
+    const doneIds = state.progress[today()] || [];
+    const box = $("checkinBox");
+    if(state.checkins.includes(today())){
+      box.innerHTML = `<p class="big">🎉 今天已完成打卡，明天继续加油！</p><p>累计打卡 ${state.checkins.length} 天 · 连续 ${calcStreak()} 天</p>`;
+    }else if(todayDone() >= goal){
+      box.innerHTML = `<p class="big">👏 今日目标达成，点下方按钮记录打卡</p>
+        <button class="btn primary" id="doCheckin">完成今日打卡</button>`;
+      $("doCheckin").addEventListener("click", ()=>{
+        if(!state.checkins.includes(today())) state.checkins.push(today());
+        save(); renderAll(); toast("打卡成功！连续 " + calcStreak() + " 天 🔥");
+      });
+    }else{
+      box.innerHTML = `<p>再复习 ${goal - todayDone()} 个单词即可完成今日打卡</p><p class="big">加油，坚持就是胜利 💪</p>`;
+    }
+
+    const list = $("todayList");
+    if(state.words.length === 0){
+      list.innerHTML = `<div class="empty-tip" style="grid-column:1/-1">还没有单词，去「我的单词本」添加吧 ✨</div>`;
+      return;
+    }
+    list.innerHTML = state.words.map(w=>{
+      const doneW = doneIds.includes(w.id);
+      return `<div class="word-item ${doneW?"done":""}">
+        <div class="w">${esc(w.word)} ${w.mastered?'<span class="tag m">已掌握</span>':''}</div>
+        <div class="m">${esc(w.meaning)}</div>
+        ${w.example?`<div class="ex">${esc(w.example)}</div>`:''}
+        <div class="row">
+          <button class="btn ${doneW?"ok":"primary"} sm" data-mark="${w.id}" ${doneW?"disabled":""}>
+            ${doneW?"✓ 今日已复习":"记住了"}
+          </button>
+          <button class="btn ghost sm" data-master="${w.id}">${w.mastered?"取消掌握":"标记掌握"}</button>
+        </div>
+      </div>`;
+    }).join("");
+    list.querySelectorAll("[data-mark]").forEach(b=>b.addEventListener("click", ()=>{
+      const id = b.getAttribute("data-mark");
+      if(!state.progress[today()]) state.progress[today()] = [];
+      if(!state.progress[today()].includes(id)) state.progress[today()].push(id);
+      save(); renderToday(); renderStats(); toast("已记录，继续！");
+    }));
+    list.querySelectorAll("[data-master]").forEach(b=>b.addEventListener("click", ()=>{
+      const w = state.words.find(x=>x.id===b.getAttribute("data-master"));
+      if(w){ w.mastered = !w.mastered; save(); renderAll(); }
+    }));
+  }
+
+  function renderCalendar(){
+    const d = new Date(calYear, calMonth, 1);
+    $("calTitle").textContent = `${calYear} 年 ${calMonth+1} 月`;
+    const start = (d.getDay()+6)%7;
+    const days = new Date(calYear, calMonth+1, 0).getDate();
+    const set = new Set(state.checkins);
+    let html = ["一","二","三","四","五","六","日"].map(x=>`<div class="dow">${x}</div>`).join("");
+    for(let i=0;i<start;i++) html += `<div class="day empty"></div>`;
+    for(let i=1;i<=days;i++){
+      const ds = `${calYear}-${pad(calMonth+1)}-${pad(i)}`;
+      const cls = ["day"];
+      if(set.has(ds)) cls.push("checked");
+      if(ds === today()) cls.push("today");
+      html += `<div class="${cls.join(" ")}">${i}</div>`;
+    }
+    $("calendar").innerHTML = html;
+  }
+
+  function renderWords(){
+    const q = $("searchInput").value.trim().toLowerCase();
+    const rows = state.words.filter(w=> !q || w.word.toLowerCase().includes(q) || (w.meaning||"").toLowerCase().includes(q));
+    const tb = $("wordTable");
+    $("emptyTip").style.display = state.words.length===0?"block":"none";
+    if(rows.length===0 && state.words.length>0){
+      tb.innerHTML = `<tr><td colspan="4" class="empty-tip">没有匹配的单词</td></tr>`; return;
+    }
+    tb.innerHTML = rows.map(w=>`<tr>
+      <td class="en">${esc(w.word)}</td>
+      <td>${esc(w.meaning)}${w.example?`<div style="font-size:12px;color:#a0a5bb;margin-top:3px">${esc(w.example)}</div>`:''}</td>
+      <td><span class="tag ${w.mastered?"m":""}">${w.mastered?"已掌握":"学习中"}</span></td>
+      <td>
+        <button class="btn ghost sm" data-tg="${w.id}">${w.mastered?"取消掌握":"掌握"}</button>
+        <button class="btn danger sm" data-del="${w.id}">删除</button>
+      </td>
+    </tr>`).join("");
+    tb.querySelectorAll("[data-tg]").forEach(b=>b.addEventListener("click",()=>{
+      const w = state.words.find(x=>x.id===b.getAttribute("data-tg"));
+      if(w){ w.mastered=!w.mastered; save(); renderAll(); }
+    }));
+    tb.querySelectorAll("[data-del]").forEach(b=>b.addEventListener("click",()=>{
+      const id = b.getAttribute("data-del");
+      if(confirm("确定删除这个单词吗？")){
+        state.words = state.words.filter(x=>x.id!==id);
+        save(); renderAll(); toast("已删除");
+      }
+    }));
+  }
+
+  function renderReview(){
+    if(reviewIdx<0 || reviewIdx>=reviewQueue.length){ showReviewHint(); return; }
+    const w = state.words.find(x=>x.id===reviewQueue[reviewIdx]);
+    if(!w){ showReviewHint(); return; }
+    const c = $("flashCard");
+    c.classList.toggle("back", flipped);
+    if(!flipped){
+      c.innerHTML = `<div class="fw">${esc(w.word)}</div><div class="hint">点击卡片翻面看释义（${reviewIdx+1}/${reviewQueue.length}）</div>`;
+    }else{
+      c.innerHTML = `<div class="fm">${esc(w.meaning)}</div>
+        ${w.example?`<div class="fe">${esc(w.example)}</div>`:''}
+        <div class="hint">再点一次翻回正面</div>`;
+    }
+    $("markBtn").style.display = flipped?"inline-block":"none";
+  }
+  function showReviewHint(){
+    const c = $("flashCard"); c.classList.remove("back");
+    c.innerHTML = `<div class="fw">${state.words.length?"准备好了吗？":"暂无单词"}</div>
+      <div class="hint">${state.words.length?"点击「抽一张」开始复习":"请先到单词本添加单词"}</div>`;
+    $("markBtn").style.display = "none";
+  }
+
+  function renderAll(){
+    renderStats(); renderToday(); renderCalendar(); renderWords(); renderReview();
+  }
+
+  /* 事件绑定 */
+  document.querySelectorAll(".tab").forEach(t=>t.addEventListener("click",()=>{
+    document.querySelectorAll(".tab").forEach(x=>x.classList.remove("active"));
+    document.querySelectorAll(".panel").forEach(x=>x.classList.remove("active"));
+    t.classList.add("active");
+    $("panel-"+t.dataset.tab).classList.add("active");
+    if(t.dataset.tab==="review"){ reviewQueue=[]; reviewIdx=-1; showReviewHint(); }
+  }));
+
+  $("goalInput").addEventListener("change", e=>{
+    let v = parseInt(e.target.value,10);
+    if(isNaN(v)||v<1) v=1;
+    state.goal = v; save(); renderToday(); toast("每日目标已更新");
+  });
+
+  $("prevMonth").addEventListener("click",()=>{
+    calMonth--; if(calMonth<0){calMonth=11;calYear--;} renderCalendar();
+  });
+  $("nextMonth").addEventListener("click",()=>{
+    calMonth++; if(calMonth>11){calMonth=0;calYear++;} renderCalendar();
+  });
+
+  $("addBtn").addEventListener("click",()=>{
+    const w = $("inWord").value.trim();
+    const m = $("inMeaning").value.trim();
+    const ex = $("inExample").value.trim();
+    if(!w || !m){ toast("请填写单词和释义"); return; }
+    state.words.unshift({id:uid(), word:w, meaning:m, example:ex, mastered:false, addedAt:today()});
+    save(); $("inWord").value=""; $("inMeaning").value=""; $("inExample").value="";
+    renderAll(); toast("添加成功 ✓");
+  });
+  [$("inWord"),$("inMeaning"),$("inExample")].forEach(el=>el.addEventListener("keydown",e=>{
+    if(e.key==="Enter") $("addBtn").click();
+  }));
+  $("searchInput").addEventListener("input", renderWords);
+  $("searchClear").addEventListener("click",()=>{ $("searchInput").value=""; renderWords(); });
+
+  $("drawBtn").addEventListener("click",()=>{
+    if(!state.words.length){ toast("请先添加单词"); return; }
+    reviewQueue = state.words.map(w=>w.id).sort(()=>Math.random()-0.5);
+    reviewIdx = 0; flipped = false; renderReview();
+  });
+  $("flashCard").addEventListener("click",()=>{
+    if(reviewIdx<0){ toast("请先抽一张卡片"); return; }
+    flipped = !flipped; renderReview();
+  });
+  $("flipBtn").addEventListener("click",()=>{
+    if(reviewIdx<0){ toast("请先抽一张卡片"); return; }
+    flipped = !flipped; renderReview();
+  });
+  $("markBtn").addEventListener("click",()=>{
+    const w = state.words.find(x=>x.id===reviewQueue[reviewIdx]);
+    if(w) w.mastered = true;
+    save(); toast("已标记为掌握 ✓");
+    reviewIdx++; flipped=false;
+    if(reviewIdx>=reviewQueue.length){ reviewIdx=-1; showReviewHint(); toast("本轮复习完成！"); }
+    else renderReview();
+    renderStats();
+  });
+
+  $("exportBtn").addEventListener("click",()=>{
+    const blob = new Blob([JSON.stringify(state,null,2)],{type:"application/json"});
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement("a");
+    a.href = url; a.download = `单词打卡备份_${today()}.json`; a.click();
+    URL.revokeObjectURL(url); toast("备份已导出");
+  });
+  $("importBtn").addEventListener("click",()=>$("importFile").click());
+  $("importFile").addEventListener("change",e=>{
+    const f = e.target.files[0]; if(!f) return;
+    const r = new FileReader();
+    r.onload = ()=>{
+      try{
+        const d = JSON.parse(r.result);
+        if(!Array.isArray(d.words)) throw new Error("格式不正确");
+        if(!confirm("导入将覆盖当前所有数据，确定继续吗？")) return;
+        state = {
+          words: d.words,
+          checkins: Array.isArray(d.checkins)?d.checkins:[],
+          progress: d.progress&&typeof d.progress==="object"?d.progress:{},
+          goal: Number(d.goal)>0?Number(d.goal):5
+        };
+        save(); renderAll(); toast("导入成功");
+      }catch(err){ toast("导入失败：文件格式错误"); }
+      e.target.value = "";
+    };
+    r.readAsText(f);
+  });
+  $("clearBtn").addEventListener("click",()=>{
+    if(confirm("⚠️ 确定清空所有单词和打卡记录吗？此操作不可恢复！")){
+      state = defaultState(); save(); renderAll(); toast("数据已清空");
+    }
+  });
+
+  /* 初始化 */
+  const now = new Date();
+  calYear = now.getFullYear(); calMonth = now.getMonth();
+  $("todayLabel").textContent = `${now.getFullYear()} 年 ${now.getMonth()+1} 月 ${now.getDate()} 日 · ${["周日","周一","周二","周三","周四","周五","周六"][now.getDay()]}`;
+  renderAll();
+})();
+</script>
+</body>
+</html>
